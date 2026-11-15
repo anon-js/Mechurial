@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 concurrency:
   group: cicd-${{ github.ref }}
   cancel-in-progress: false
@@ -15,11 +18,18 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          node-version: 22.22.0
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24.22.1
           cache: pnpm
 
       - name: Install dependencies
@@ -45,7 +55,7 @@ jobs:
           cp -r .next/static deploy/.next/static
           cp -r public deploy/public
 
-      # 번들이 온전한지 검증 — 불완전하면 여기서 실패시켜 rsync --delete로 서버가 깨지는 걸 막는다
+      # 번들 검증
       - name: Verify bundle integrity
         run: |
           test -f deploy/server.js || { echo "❌ server.js 없음"; exit 1; }
@@ -55,14 +65,14 @@ jobs:
           echo "✓ 번들 검증 통과"
 
       - name: Upload build artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: deploy-bundle
           path: deploy
           include-hidden-files: true
           retention-days: 1
 
-  # 2) 배포 — verify 통과 + main push일 때만
+  # 2) 배포
   deploy:
     needs: verify
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
@@ -72,54 +82,36 @@ jobs:
       cancel-in-progress: false
     steps:
       - name: Download build artifact
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v7 # TODO: 커밋 SHA로 고정
         with:
           name: deploy-bundle
           path: deploy
 
       - name: Deploy to server via rsync
-        uses: burnett01/rsync-deployments@v9
+        uses: burnett01/rsync-deployments@c8300118e5f66a3fe187f35763d7e65848ae205a
         with:
           switches: -avzr --delete
           path: deploy/
-          remote_path: ~/htdocs/mechurial/
+          remote_path: ./
           remote_host: ${{ secrets.HOST }}
           remote_user: ${{ secrets.USERNAME }}
           remote_port: ${{ secrets.PORT }}
           remote_key: ${{ secrets.KEY }}
 
-      - name: Restart and health check
-        uses: appleboy/ssh-action@v1.2.5
-        with:
-          host: ${{ secrets.HOST }}
-          username: ${{ secrets.USERNAME }}
-          key: ${{ secrets.KEY }}
-          port: ${{ secrets.PORT }}
-          command_timeout: 5m
-          script: |
-            export PATH=$HOME/.nvm/versions/node/v22.22.0/bin:$PATH
-            cd ~/htdocs/mechurial
+      - name: Restart server
+        env:
+          SSH_KEY: ${{ secrets.KEY }}
+          HOST: ${{ secrets.HOST }}
+          USERNAME: ${{ secrets.USERNAME }}
+          PORT: ${{ secrets.PORT }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh -i ~/.ssh/deploy_key -p "$PORT" \
+            -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
+            "$USERNAME@$HOST" restart
 
-            if pm2 describe mechurial > /dev/null 2>&1; then
-              echo "> Reloading server..."
-              pm2 reload mechurial --update-env
-            else
-              echo "> Starting server fresh..."
-              PORT=3003 pm2 start server.js --name "mechurial"
-            fi
-
-            echo "> Waiting for server to come up..."
-            sleep 3
-
-            echo "> Health check on localhost:3003..."
-            for i in 1 2 3 4 5; do
-              if curl -fsS http://localhost:3003/mechu > /dev/null; then
-                echo "> Health check passed."
-                exit 0
-              fi
-              echo "  attempt $i failed, retrying in 3s..."
-              sleep 3
-            done
-
-            echo "> Health check FAILED after retries."
-            exit 1
+      # 실제 도메인으로 확인
+      - name: Health check
+        run: curl -fsS --retry 5 --retry-delay 3 --retry-all-errors https://qnon.kr/mechu > /dev/null
