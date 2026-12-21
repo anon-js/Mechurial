@@ -10,6 +10,9 @@ on:
 permissions:
   contents: read
 
+permissions:
+  contents: read
+
 concurrency:
   group: cicd-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -48,23 +51,72 @@ jobs:
       - name: Build
         run: pnpm build
 
-      # 빈 out/ 으로 rsync --delete 하면 서버가 비워지므로 먼저 검증
-      - name: Verify export
-        run: test -f out/index.html || { echo "❌ out/index.html 없음"; exit 1; }
+      - name: Assemble standalone bundle
+        run: |
+          mkdir -p deploy
+          cp -r .next/standalone/. deploy/
+          mkdir -p deploy/.next
+          cp -r .next/static deploy/.next/static
+          cp -r public deploy/public
+
+      # 번들 검증
+      - name: Verify bundle integrity
+        run: |
+          test -f deploy/server.js || { echo "❌ server.js 없음"; exit 1; }
+          test -d deploy/node_modules/next || { echo "❌ next 모듈 없음"; exit 1; }
+          test -f deploy/node_modules/@swc/helpers/package.json || { echo "❌ @swc/helpers 없음"; exit 1; }
+          test -d deploy/.next/static || { echo "❌ .next/static 없음"; exit 1; }
+          echo "✓ 번들 검증 통과"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: deploy-bundle
+          path: deploy
+          include-hidden-files: true
+          retention-days: 1
+
+  # 2) 배포
+  deploy:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - name: Download build artifact
+        uses: actions/download-artifact@v7 # TODO: 커밋 SHA로 고정
+        with:
+          name: deploy-bundle
+          path: deploy
 
       # 이하 main push(또는 수동 실행)일 때만 배포
       - name: Deploy to server via rsync
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: burnett01/rsync-deployments@c8300118e5f66a3fe187f35763d7e65848ae205a
         with:
           switches: -avzr --delete
-          path: out/
+          path: deploy/
           remote_path: ./
           remote_host: ${{ secrets.HOST }}
           remote_user: ${{ secrets.USERNAME }}
           remote_port: ${{ secrets.PORT }}
           remote_key: ${{ secrets.KEY }}
 
+      - name: Restart server
+        env:
+          SSH_KEY: ${{ secrets.KEY }}
+          HOST: ${{ secrets.HOST }}
+          USERNAME: ${{ secrets.USERNAME }}
+          PORT: ${{ secrets.PORT }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh -i ~/.ssh/deploy_key -p "$PORT" \
+            -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
+            "$USERNAME@$HOST" restart
+
+      # 실제 도메인으로 확인
       - name: Health check
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        run: curl -fsS --retry 5 --retry-delay 3 --retry-all-errors https://qnon.kr/mechu/ > /dev/null
+        run: curl -fsS --retry 5 --retry-delay 3 --retry-all-errors https://qnon.kr/mechu > /dev/null
