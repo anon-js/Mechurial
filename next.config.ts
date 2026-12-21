@@ -1,9 +1,9 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
-  output: 'standalone',
+  output: 'export',
   basePath: '/mechu',
-  poweredByHeader: false,
+  trailingSlash: true,
   reactStrictMode: true,
 };
 

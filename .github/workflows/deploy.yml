@@ -5,17 +5,20 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 permissions:
   contents: read
 
 concurrency:
   group: cicd-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # 1) 검사 — 린트 → 타입 체크 → 테스트 → 빌드 → 번들 조립·검증
-  verify:
+  build-and-deploy:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -44,6 +47,7 @@ jobs:
       - name: Test
         run: pnpm test
 
+      # out/ 에 정적 파일 생성
       - name: Build
         run: pnpm build
 
@@ -87,6 +91,7 @@ jobs:
           name: deploy-bundle
           path: deploy
 
+      # 이하 main push(또는 수동 실행)일 때만 배포
       - name: Deploy to server via rsync
         uses: burnett01/rsync-deployments@c8300118e5f66a3fe187f35763d7e65848ae205a
         with:
