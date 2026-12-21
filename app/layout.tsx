@@ -5,6 +5,7 @@ import Header from '@/components/header';
 import './globals.css';
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://qnon.kr'),
   title: '메추리알 - 메뉴 추천',
   description: '배는 고픈데 어떤 걸 먹아야 좋을까?',
   openGraph: {
