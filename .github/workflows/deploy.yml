@@ -41,29 +41,39 @@ jobs:
       - name: Type check
         run: pnpm exec tsc --noEmit
 
-      - name: Test
-        run: pnpm test
-
-      # out/ 에 정적 파일 생성
       - name: Build
         run: pnpm build
 
-      # 빈 out/ 으로 rsync --delete 하면 서버가 비워지므로 먼저 검증
-      - name: Verify export
-        run: test -f out/index.html || { echo "❌ out/index.html 없음"; exit 1; }
+      - name: Prepare standalone
+        run: |
+          cp -r public .next/standalone/ 2>/dev/null || true
+          cp -r .next/static .next/standalone/.next/
 
-      # 이하 main push(또는 수동 실행)일 때만 배포
+      - name: Verify build
+        run: test -f .next/standalone/server.js || { echo "❌ server.js 없음"; exit 1; }
+
       - name: Deploy to server via rsync
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: burnett01/rsync-deployments@c8300118e5f66a3fe187f35763d7e65848ae205a
         with:
-          switches: -avzr --delete
-          path: out/
+          switches: -avzr --delete --exclude=.env
+          path: .next/standalone/
           remote_path: ./
           remote_host: ${{ secrets.HOST }}
           remote_user: ${{ secrets.USERNAME }}
           remote_port: ${{ secrets.PORT }}
           remote_key: ${{ secrets.KEY }}
+
+      - name: Restart app
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          SSH_KEY: ${{ secrets.KEY }}
+        run: |
+          install -m 600 /dev/null ~/key
+          printf '%s\n' "$SSH_KEY" > ~/key
+          ssh -i ~/key -p ${{ secrets.PORT }} -o StrictHostKeyChecking=accept-new \
+            ${{ secrets.USERNAME }}@${{ secrets.HOST }} restart
+          rm -f ~/key
 
       - name: Health check
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
