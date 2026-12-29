@@ -24,7 +24,7 @@ export default function DashboardLayout({
 }) {
   return (
     <html lang="ko">
-      <body className="min-h-screen flex flex-col">
+      <body className="flex min-h-screen flex-col">
         <Header />
         <main className="flex flex-1">{children}</main>
         <Footer />

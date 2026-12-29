@@ -1,3 +1,4 @@
+import { fixupConfigRules, fixupPluginRules } from '@eslint/compat';
 import nextVitals from 'eslint-config-next/core-web-vitals';
 import nextTs from 'eslint-config-next/typescript';
 import prettier from 'eslint-config-prettier/flat';
@@ -5,11 +6,14 @@ import importPlugin from 'eslint-plugin-import';
 import unicorn from 'eslint-plugin-unicorn';
 
 const eslintConfig = [
-  ...nextVitals,
-  ...nextTs,
+  ...fixupConfigRules(nextVitals),
+  ...fixupConfigRules(nextTs),
 
   {
-    plugins: { unicorn, import: importPlugin },
+    plugins: {
+      unicorn,
+      import: fixupPluginRules(importPlugin),
+    },
     rules: {
       'unicorn/filename-case': ['error', { case: 'kebabCase' }],
       'import/order': [

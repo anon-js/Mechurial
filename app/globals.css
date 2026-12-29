@@ -1,16 +1,70 @@
 @import 'tailwindcss';
 
+:root {
+  color-scheme: light dark;
+
+  --background: #f5f5f7;
+  --surface: #ffffff;
+  --foreground: #1d1d1f;
+  --muted-foreground: #6b7080;
+  --border: #ccd0db;
+  --primary: #6b5b45;
+  --primary-foreground: #fff7ec;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #1c1c1e;
+    --surface: #2c2c2e;
+    --foreground: #f5f5f7;
+    --muted-foreground: #a1a1aa;
+    --border: #3a3a3c;
+    --primary: #a79071;
+    --primary-foreground: #1d1d1f;
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+  }
+}
+
+@utility w-stretch {
+  width: -webkit-fill-available;
+  width: -moz-available;
+  width: stretch;
+}
+
 @theme {
-  --color-brand: #6b5b45; /* 메인 브라운 (버튼) */
-  --color-brand-light: #a79071; /* 로고 라이트 브라운 */
-  --color-gray-50: #f5f5f7; /* 메인 라이트 배경 */
-  --color-gray-100: #e5e6eb; /* 세컨더리 배경, 카드 분할 */
-  --color-gray-200: #ccd0db; /* 일반 경계선, border */
-  --color-gray-300: #9ca1b0; /* 비활성화 텍스트, 플레이스홀더 */
-  --color-gray-400: #6b7080; /* 보조 텍스트 */
-  --color-gray-500: #525663; /* 일반 본문 텍스트 */
-  --color-gray-600: #41444f; /* 서브 타이틀, 굵은 본문 */
-  --color-gray-700: #31333b; /* 컴포넌트 제목 */
-  --color-gray-800: #24252a; /* 진한 제목 텍스트 */
-  --color-gray-900: #1d1d1f; /* 메인 헤딩 */
+  --ease-spin: cubic-bezier(0.16, 1, 0.3, 1);
+  --duration-spin: 2.5s;
+}
+
+@layer base {
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
 }

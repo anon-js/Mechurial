@@ -8,6 +8,10 @@ export const MEAL_TIMES = [
 
 export type MealTime = (typeof MEAL_TIMES)[number]['value'];
 
+export const MEAL_TIME_LABEL: Record<MealTime, string> = Object.fromEntries(
+  MEAL_TIMES.map(({ value, label }) => [value, label]),
+) as Record<MealTime, string>;
+
 export function getDefaultMealTime(): MealTime {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: 'Asia/Seoul',
