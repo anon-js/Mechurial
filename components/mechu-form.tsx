@@ -63,6 +63,7 @@ export default function MechuForm({ defaultMealTime, menus }: Props) {
       <div className="flex flex-1 flex-col items-center justify-center gap-4">
         <div className="flex flex-row items-center justify-center gap-2">
           <span>오늘</span>
+
           <Select
             id="mealTime"
             name="mealTime"
@@ -77,11 +78,13 @@ export default function MechuForm({ defaultMealTime, menus }: Props) {
               </option>
             ))}
           </Select>
+
           <span>은</span>
         </div>
-        <div className="flex items-center justify-center gap-2">
+
+        <div className="flex min-w-0 items-center justify-center gap-2">
           <div
-            className="relative min-w-40 overflow-hidden rounded-xl border border-border px-4"
+            className="relative min-w-0 flex-1 overflow-hidden rounded-xl border border-border px-4"
             style={{ height: ITEM_HEIGHT }}
           >
             <div
@@ -108,12 +111,15 @@ export default function MechuForm({ defaultMealTime, menus }: Props) {
               ))}
             </div>
           </div>
+
           <p className="sr-only" aria-live="polite">
             {spinning ? '' : current}
           </p>
-          <span>어때?</span>
+
+          <span className="shrink-0">어때?</span>
         </div>
       </div>
+
       <Button
         type="button"
         onClick={spin}

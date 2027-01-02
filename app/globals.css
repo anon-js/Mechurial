@@ -39,9 +39,17 @@
     border-color: var(--color-border);
   }
 
+  html,
   body {
+    width: 100%;
+    min-height: 100%;
+    margin: 0;
     background-color: var(--color-background);
     color: var(--color-foreground);
+  }
+
+  body {
+    min-height: 100dvh;
   }
 }
 
